@@ -239,7 +239,7 @@ const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers} ${(isDeep(o) |
 let floor;                         // drive select's
 
 let shape = {}, shown = '', making = '';        // the meshes with the chosen wheels and bumpers; which of them the graphics card has, and which the worker is at
-const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${o.chromeEmblems} ${o.tailpipes} ${o.blackOptic} ${o.quattro} ${o.noRearBadges} ${o.privacyGlass} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
+const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${o.chromeEmblems} ${o.tailpipes} ${o.quadTailpipes} ${o.blackOptic} ${o.quattro} ${o.noRearBadges} ${o.privacyGlass} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
 /** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet. One order at a time: a slider gives dozens of them,
  *  and in the car each takes seconds */
 function askShape() {
@@ -248,7 +248,7 @@ function askShape() {
   $('busy').hidden = shown === want;
   if (shown === want || making) return;
   making = want;
-  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm, chromeEmblems: opts.chromeEmblems, blackOptic: opts.blackOptic, noRearBadges: opts.noRearBadges, quattro: opts.quattro, tailpipes: opts.tailpipes, privacyGlass: opts.privacyGlass } } });
+  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm, chromeEmblems: opts.chromeEmblems, blackOptic: opts.blackOptic, noRearBadges: opts.noRearBadges, quattro: opts.quattro, tailpipes: opts.tailpipes, quadTailpipes: opts.quadTailpipes, privacyGlass: opts.privacyGlass } } });
 }
 /** the worker's answer. What has been chosen since is next */
 function shapeReady({ ready: id, error, tires, glass, exterior, body, region }) {

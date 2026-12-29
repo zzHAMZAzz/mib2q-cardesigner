@@ -29,7 +29,13 @@ export const DEFAULTS = {
   mirrorColour: '#8a0f12',
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
-  chromeEmblems: false, noRearBadges: false, quattro: false, tailpipes: false, bigTopView: false, privacyGlass: false,      // extras of the A4 Avant, see extras.js
+  chromeEmblems: false, 
+  noRearBadges: false, 
+  quattro: false, 
+  tailpipes: false,
+  quadTailpipes: false,
+  bigTopView: false, 
+  privacyGlass: false,      // extras of the A4 Avant, see extras.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
