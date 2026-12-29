@@ -24,7 +24,7 @@ import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWhee
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
-const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])) };
+const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'sfront', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])) };
 const orig = {}, py = {};
 for (const n of NAMES) {
   orig[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));

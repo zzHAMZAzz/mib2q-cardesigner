@@ -14,7 +14,7 @@ export const DONOR = {
   meshes: { Tires: 'AU493_Wheels' }, images: { ATLAS: 'Car_Tex/AU493_Atlas_BW.png' },
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
-export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke' };
+export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke', vspoke: '5-V-spoke' };
 /** is this a design that is put in place of the car's rim, in this project's form? The four own ones, and Audi's of other cars */
 export const isPut = (key) => !!(OWN[key] || RIMS[key]);
 /** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */

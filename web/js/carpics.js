@@ -147,7 +147,8 @@ export function flat(img) {
 
 /** one of the pictures (as from pictures() in build.js) in this look: its new pixels, kept as Audi keeps them */
 export function carPicture(camera, model, picture, blackOptic) {
-  const out = drawPicture(camera, model, picture, blackOptic);
+  const small = picture.kind === 'top' || picture.kind === 'rear';
+  const out = drawPicture((small && camera.lit) || camera, model, picture, blackOptic);
   if (multiplied(picture.img)) for (let i = 0; i < out.length; i += 4) if (out[i + 3] < 255) for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] * out[i + 3]) / 255);
   return out;
 }

@@ -69,6 +69,7 @@
     <p class="caption" id="caption">The MMI's own 3D model, materials and lights. Drag to turn the car.</p>
 
     <button id="share" class="button quiet small" hidden>Save this view as a picture</button>
+    <button id="png" class="button quiet small" hidden>Download car as PNG (large, transparent)</button>
     <h2 class="pics-title">Pictures on the other screens</h2>
     <div id="pics" class="pics"></div>
     <figure id="menusBox" class="boot" hidden>
@@ -105,6 +106,16 @@
       <input type="range" id="shine" min="0" max="1" step="0.05">
       <span class="hint">How strong the light on the paint is. Black starts with little of it, or it looks grey.</span></label>
 
+    <label class="field toggle" id="deepField"><input type="checkbox" id="deepBlack">
+      <span><span class="label"><span>Deep black</span></span>
+      <span class="hint">As in Audi's studio pictures: dark all over, with sharp lights on the edges</span></span></label>
+
+    <div class="field" id="lightStyleField"><div class="label"><span>Light style</span></div>
+      <div class="seg" id="lightStyle">
+        <button data-v="studio">Studio</button><button data-v="photo">Audi photo</button><button data-v="soft">Soft showroom</button><button data-v="twin">Twin lines</button><button data-v="thin">Fine edge</button><button data-v="sky">Bright sky</button>
+      </div>
+      <p class="hint">The light on deep black, on all screens</p></div>
+
     <label class="field toggle"><input type="checkbox" id="blackOptic">
       <span><span class="label"><span>Black optic</span></span>
       <span class="hint">Rings, badges, window trim, roof rails and grille frame in gloss black</span></span></label>
@@ -120,7 +131,7 @@
       <div class="seg two" id="wheels">
         <button data-v="a4">A4 (stock)</button>
         <button data-v="yspoke">5-Y-spoke</button><button data-v="rotor">Rotor</button>
-        <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button>
+        <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button><button data-v="vspoke">5-V-spoke</button>
       </div>
       <p class="hint sub">Audi's rims from other cars</p>
       <div class="seg two" id="otherRims"></div>
@@ -132,15 +143,36 @@
 
     <div class="field" id="bumpersField"><div class="label"><span>Bumpers</span></div>
       <div class="seg" id="bumpers">
-        <button data-v="a4">Standard</button><button data-v="sline">S line</button><button data-v="rs4">RS4</button>
+        <button data-v="a4">Standard</button><button data-v="sline">S line</button><button data-v="sfront">S line front</button><button data-v="rs4">RS4</button>
       </div>
       <p class="hint" id="bumpersHint"></p></div>
+
+    <div id="extrasField"><div class="label"><span>Extras</span></div>
+      <label class="field toggle"><input type="checkbox" id="chromeEmblems">
+        <span><span class="label"><span>Chrome emblems</span></span>
+        <span class="hint">Rings front and rear and the A4 badge stay chrome with the black optic</span></span></label>
+      <label class="field toggle"><input type="checkbox" id="noRearBadges">
+        <span><span class="label"><span>Hide rear lettering</span></span>
+        <span class="hint">No A4 and no quattro at the rear; the rings stay</span></span></label>
+      <label class="field toggle"><input type="checkbox" id="quattro">
+        <span><span class="label"><span>quattro lettering</span></span>
+        <span class="hint">On the grille and on the tailgate</span></span></label>
+      <label class="field toggle"><input type="checkbox" id="tailpipes">
+        <span><span class="label"><span>Twin chrome tailpipes</span></span>
+        <span class="hint">Rear left, flush with the bumper</span></span></label>
+      <label class="field toggle"><input type="checkbox" id="bigTopView">
+        <span><span class="label"><span>Larger car in the 360° view</span></span>
+        <span class="hint">In the surround cameras' view from above, over the black box around the car: 12 % larger lying, 8 % longer upright</span></span></label>
+    </div>
 
     <label class="field"><span class="label"><span>Lowered</span><output id="lowerOut"></output></span>
       <input type="range" id="lowerCm" min="0" max="15" step="1"></label>
 
-    <label class="field"><span class="label"><span>Window tint</span><output id="tintOut"></output></span>
-      <input type="range" id="windowTint" min="0.6" max="0.95" step="0.01"></label>
+    <label class="field"><span class="label"><span id="tintLabel">Window tint</span><output id="tintOut"></output></span>
+      <input type="range" id="windowTint" min="0.6" max="1" step="0.01"></label>
+    <label class="field toggle" id="privacyField"><input type="checkbox" id="privacyGlass">
+      <span><span class="label"><span>Tint rear windows only</span></span>
+      <span class="hint">Windscreen and front windows clear; the tint slider then sets only the rear ones</span></span></label>
 
     <div class="field" id="bootField"><div class="label"><span>Boot animation</span></div>
       <div class="seg" id="boot">
@@ -199,8 +231,8 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
-  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'extras', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'thin', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/sfront.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>
 </body>

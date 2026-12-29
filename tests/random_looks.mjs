@@ -8,7 +8,7 @@ import { MODELS } from '../web/js/models.js';
 import { OWN } from '../web/js/wheels.js';
 
 const [count = 10, only, start = Date.now() % 1e6] = process.argv.slice(2), root = new URL('..', import.meta.url).pathname;
-const data = (n) => JSON.parse(readFileSync(`${root}web/data/${n}.json`, 'utf8')), wheels = { ...data('wheels'), sline: data('sline'), rs4: data('rs4') };
+const data = (n) => JSON.parse(readFileSync(`${root}web/data/${n}.json`, 'utf8')), wheels = { ...data('wheels'), sline: data('sline'), sfront: data('sfront'), rs4: data('rs4') };
 const files = {};
 for (const f of readdirSync(root + 'files')) if (/\.orig\.kzb$|\.canim$/.test(f)) files[f.replace(/\.orig\.kzb$|\.canim$/, '')] = new Uint8Array(readFileSync(`${root}files/${f}`));
 

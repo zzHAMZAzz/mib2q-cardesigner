@@ -14,6 +14,10 @@
    "a4carmenu/web/data/sline.json"
   ],
   [
+   "data/sfront.json",
+   "a4carmenu/web/data/sfront.json"
+  ],
+  [
    "data/rs4.json",
    "a4carmenu/web/data/rs4.json"
   ],
@@ -56,6 +60,10 @@
   [
    "js/draw.js",
    "a4carmenu/web/js/draw.js"
+  ],
+  [
+   "js/extras.js",
+   "a4carmenu/web/js/extras.js"
   ],
   [
    "js/guides.js",
@@ -120,6 +128,10 @@
   [
    "js/store.js",
    "a4carmenu/web/js/store.js"
+  ],
+  [
+   "js/thin.js",
+   "a4carmenu/web/js/thin.js"
   ],
   [
    "js/tools.js",

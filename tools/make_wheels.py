@@ -490,9 +490,76 @@ def fork():
     return w, p.picture(3)
 
 
+# ------------------------------------------------------------------ five V-pairs, joined at the rim: polished front, dark anthracite
+
+def v_spoke():
+    """Audi Sport 8W0601025EA, measured on a front view. Unlike the other wheels the openings are not cut into the mesh:
+    with 1315 triangles their round corners come out jagged. The mesh is a smooth round dish and the picture on it has
+    the openings drawn with true arcs, black inside"""
+    W, FLANK, SLOPE = .019, .059, (.268 - .027) / (.91 - .15)
+    radii, zs = [.11, .20, .31, .55, .80, .93, .975, 1.0], [-.135, -.135, -.108, -.064, -.027, -.011, -.002, -.016]
+    n = 70
+
+    w = Wheel()
+
+    def at(i, k):
+        return (*polar(radii[k], 2 * pi * (i % n) / n), zs[k])
+
+    for i in range(n):
+        w.add([(0, 0, zs[0]), at(i, 0), at(i + 1, 0)], 0, 'face', UP)
+        for k in range(len(radii) - 1):
+            w.add([at(i, k), at(i, k + 1), at(i + 1, k + 1)], 0, 'face', UP)
+            w.add([at(i, k), at(i + 1, k + 1), at(i + 1, k)], 0, 'face', UP)
+    w.barrel([(.972, -.03, .83), (.905, -.20, .80), (.875, -.88, .75)], pi * 4 / 180, 30)      # seen on the far side of the car
+    w.finish('5-V-spoke')
+
+    p = Paint(lambda r, th: np.zeros_like(r))
+    r = p.r * (.966 / .985)                                     # drawn as measured, out to the same edge as the other rims
+    # every sector folded onto one half: 0 in the middle of the crown at the rim, 36 degrees on a V's axis
+    fold = np.abs((p.th + D) % (2 * D) - D)
+    x, y = r * np.sin(fold), r * np.cos(fold)
+    along = x * sin(D) + y * cos(D)                             # in the V's frame: along its axis
+    across = -x * cos(D) + y * sin(D)                           # and across it, towards the crown
+    off = (across - (.027 + (along - .15) * SLOPE)) / np.hypot(1, SLOPE)        # from the arm's middle, towards the crown
+
+    def rounded(rho, *d):
+        """the inside (positive) of all these edges, with corners of radius rho"""
+        return rho - np.sqrt(sum(np.maximum(rho - q, 0) ** 2 for q in d))
+
+    px = 1 / p.R
+
+    def cover(d):
+        return np.clip(d / px + .5, 0, 1)
+
+    # the polished U: the outer outline without the inner one, and the arms down to the hub
+    polished = np.minimum(cover(rounded(.060, off + W, .966 - r)), 1 - cover(rounded(.045, off - W, .932 - r)))
+    polished *= cover(along - .135)
+    # the openings: black, under the crown and inside each V
+    out = rounded(.050, off - W - FLANK, .868 - r, r - .315)
+    mine = rounded(.022, -off - W - FLANK, .868 - r)
+    hole = np.maximum(out, mine)
+
+    grey = 44 + 14 * np.clip(-hole / .05, 0, 1) - 8 * np.cos(p.th - pi) * (r > .9)
+    a = grey.astype(float)
+    flange = np.clip((p.r - .955) / .006, 0, 1) * (1 - polished)     # the grey flange, up to the tyre
+    a = a * (1 - flange) + flange * (50 + 12 * np.cos(2 * (p.th - .5)))
+    a += np.clip(1 - np.abs(p.r - .99) / .007, 0, 1) * 48 * (1 - polished)      # the light on its edge
+    # diamond cut: a mirror with the lathe's fine rings in it, so the light stands on it as two opposite wedges
+    sheen = np.abs(np.cos(p.th - .75)) ** 5 + .45 * np.abs(np.sin(p.th - .75)) ** 14
+    cut = 200 + 60 * sheen + 5 * np.sin(2 * pi * r / .034)
+    cut += 40 * np.clip(1 - np.abs(off + W - .006) / .006, 0, 1) * (r < .9)       # the arm's sharp edge
+    a = a * (1 - polished) + polished * np.clip(cut, 0, 255)
+    deep = 2 + 10 * np.exp(-((r - .80) / .045) ** 2) * (.4 + .6 * np.abs(np.cos(p.th)))      # a hint of the barrel
+    deep += 10 * np.clip(1 + hole / .018, 0, 1) * (hole > 0)     # and of the openings' walls
+    h = cover(hole)
+    p.a = a * (1 - h) + deep * h
+    p.discs(.19, ((.064, 78), (.054, 10), (.034, 48), (.020, 14)), 0)
+    return w, p.picture(1.0)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('vspoke', v_spoke)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)

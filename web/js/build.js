@@ -8,8 +8,9 @@ import { inScene, PAGE, Preview, seenFrom } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor, menuView } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, smooth, uvMask } from './raster.js';
-import { carPages, retouchPictures } from './pages.js';
+import { carPages, driveModes, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
+import { EXTRAS, addExtras, bigTopView, hasExtras, keepsChrome, privacyGlass } from './extras.js';
 import { cleanBody } from './clean.js';
 import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
@@ -21,11 +22,14 @@ export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections: how strong and how sharp
   shine: null,             // how strong the paint's reflections are, 0 to 1; null: as it suits the paint, see startShine
+  lightStyle: 'studio',    // the light of deep black, see LIGHT_STYLES
+  deepBlack: false,        // black paint as in Audi's studio pictures: dark all over, with sharp lights
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   mirrors: 'body',         // the mirrors' caps: 'body' (the paint) | 'alu' | 'black' | 'own' (mirrorColour)
   mirrorColour: '#8a0f12',
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
+  chromeEmblems: false, noRearBadges: false, quattro: false, tailpipes: false, bigTopView: false, privacyGlass: false,      // extras of the A4 Avant, see extras.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
@@ -46,7 +50,7 @@ export const rimsFor = (model) => Object.keys(RIMS).filter((k) => !sameRim(model
 /** the options as far as this car has them: bumpers and the A5's rims only for the A4, rim sizes, boot animation */
 export function optionsFor(model, opts) {
   const o = { ...opts }, a4 = !model.front;                // the A4s' wheels are where the A5's fit
-  if (!model.bumpers) o.bumpers = 'a4';
+  if (!model.bumpers || (o.bumpers === 'sfront' && model.id !== 'AU492')) o.bumpers = 'a4';
   if (!a4 && o.wheels === 'a5') o.wheels = 'rA5';
   if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
@@ -71,6 +75,20 @@ function hexToRgb(hex) {
 /** how strong a paint's reflections are until one moves the slider: weak on very dark ones. They are white, and on black they are all one sees */
 export const startShine = (paint) => Math.round(20 * (1 - 0.65 * (1 - smooth(clamp01(Math.max(...hexToRgb(paint)) / 0.3))))) / 20;
 
+/** Deep black: nothing but what is reflected, and of that only narrow bright lights (only on a black paint) */
+/** drive select's Dynamic lays a picture over the car: the wind behind it, grey with the red of its light. It is shaped for Audi's own
+ *  car; over dark paint the grey hides the end of the roof, and an Avant looks like a sedan: there only the red stays */
+export const darkPaint = (opts) => Math.max(...hexToRgb(opts.paint)) < 0.35;
+export function redOnly(img) {
+  const data = Uint8Array.from(img.data);
+  for (let i = 0; i < data.length; i += 4) {                          // the colours too: they come multiplied with the alpha
+    const k = Math.max(0, Math.min(1, (4 * (data[i] - 1.2 * data[i + 1] - 2)) / (data[i] + 4)));
+    for (let c = 0; c < 4; c++) data[i + c] = Math.round(data[i + c] * k);
+  }
+  return { ...img, data };
+}
+export const isDeep = (opts) => !!opts.deepBlack && Math.max(...hexToRgb(opts.paint)) < 0.15;
+
 function paintModel(opts) {
   const c = hexToRgb(opts.paint), max = Math.max(...c), min = Math.min(...c), sat = max > 0.02 ? (max - min) / max : 0;
   const rgb = sat > 0.07 && max - min > 0.015;
@@ -81,6 +99,11 @@ function paintModel(opts) {
   const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.8 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
   const strong = opts.shine ?? startShine(opts.paint), k = strong * shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
+  if (isDeep(opts)) {
+    // the slider as usual, but no further than all three colours go: past that only the blue would stop, and the lights turn yellow
+    const deep = Math.min(1 / 1.08, 0.62 * ((opts.shine ?? startShine(opts.paint)) / startShine(opts.paint)));
+    return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, d], cube: [deep, deep, 1.08 * deep], lamps: [0, 0, 0] };
+  }
   return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * strong * shine],
     lamps: [0.08, 0.08, 0.08] };                               // the lamps' own spots are soft and grey: their light is in the reflections
 }
@@ -106,7 +129,7 @@ function materialEdits(opts, model) {
   // the own rims were drawn for the A4's rim material; the Q models' are brighter
   if (model.unit && isPut(opts.wheels)) e.push([MAT.RIM, P.AMBIENT, [0.39, 0.39, 0.39]], [MAT.RIM, P.DIFFUSE, [1, 1, 1]], [MAT.RIM, P.CUBEMAP, [0.13, 0.13, 0.13]], [MAT.RIM, P.SPECULAR, [0.55, 0.55, 0.55]], [MAT.RIM, P.SPEC_EXP, [30]]);
   if (opts.blackOptic) {
-    for (const id of model.trims || [MAT.ALU]) e.push([id, P.DIFFUSE, [0.05, 0.05, 0.055]], [id, P.AMBIENT, [0.04, 0.04, 0.045]],
+    for (const id of model.trims || [MAT.ALU]) if (!(id === MAT.ALU && keepsChrome(model, opts))) e.push([id, P.DIFFUSE, [0.05, 0.05, 0.055]], [id, P.AMBIENT, [0.04, 0.04, 0.045]],
       [id, P.SPECULAR, [0.45, 0.45, 0.45]], [id, P.SPEC_EXP, [40]], [id, P.CUBEMAP, [0.22, 0.22, 0.23]]);
   }
   return e;
@@ -168,11 +191,11 @@ export function atlasMasks(car) {
 /** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
  *  Audi's texture is about 0.34 on the body and carries the shading of the panels: a colour gets deeper in the shade, not only darker */
 export function paintTable(opts, step = 1) {
-  const { paint, white } = paintModel(opts), top = 0.9 - 0.04 * white, gain = 1.35 - 0.35 * white;
+  const { paint, white } = paintModel(opts), edges = isDeep(opts) ? 0 : 0.15, top = 0.9 - 0.04 * white, gain = 1.35 - 0.35 * white;
   return Array.from({ length: 256 }, (_, v) => {
     const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
     return paint.map((p) => {
-      const c = 0.012 + 0.988 * p, colour = c ** (1 + 0.3 * (1 - t)) * t ** 1.15 + 0.15 * over * (0.7 * c + 0.3);
+      const c = 0.012 + 0.988 * p, colour = c ** (1 + 0.3 * (1 - t)) * t ** 1.15 + edges * over * (0.7 * c + 0.3);
       const lift = 1 + 0.6 * white * smooth(clamp01((k - 0.35) / 0.3));             // the shade that Audi painted on doors and wings reads as grey on white: only the gaps keep it
       const plain = (0.03 + 0.97 * p) * (top * Math.min(1, lift * k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
       return Math.round(255 * Math.min(1, gain * (colour * (1 - white) + plain * white)));
@@ -247,14 +270,29 @@ export function atlas(car, img, opts, step = 1) {
 const LINE = [[0, 0.01], [80, 0.03], [99, 0.12], [104, 0.85], [122, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];          // narrow, bright and with hard edges: that is what looks like gloss
 // one edge hard, to the other side it fades: as glossy, but no patches that look painted on
 const FADING = [[0, 0.01], [66, 0.03], [99, 0.4], [112, 0.8], [123, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];
+// for deep black: black nearly up to the line, and black right above it
+const DEEP = [[0, 0], [80, 0], [99, 0.04], [108, 0.2], [118, 1], [123, 0.85], [126, 0.02], [136, 0], [160, 0], [256, 0]];
+/** deep black's light to choose from: the line all around, rows from the top down, and how bright the two lamps on top are */
+export const LIGHT_STYLES = {
+  studio: { label: 'studio light', line: DEEP, top: 0.6 },
+  // after Audi's pictures of a black A4: the sky on bonnet and doors, a bright edge along the side, a light floor
+  photo: { label: 'Audi photo light', line: [[0, 0.22], [60, 0.18], [95, 0.05], [108, 0.25], [118, 1], [124, 0.85], [127, 0.02], [150, 0.01], [180, 0.15], [256, 0.18]], top: 1, floor: 0.25 },
+  soft: { label: 'soft showroom light', line: [[0, 0.03], [50, 0.08], [95, 0.3], [116, 0.6], [132, 0.12], [160, 0], [256, 0]], top: 0.8 },
+  twin: { label: 'twin light lines', line: [[0, 0], [68, 0], [78, 0.8], [88, 0], [104, 0], [110, 1], [121, 0.9], [127, 0], [256, 0]], top: 0.5 },
+  thin: { label: 'fine edge light', line: [[0, 0], [108, 0], [113, 0.9], [119, 0.9], [124, 0], [256, 0]], top: 0.25 },
+  sky: { label: 'bright sky', line: [[0, 0.55], [60, 0.4], [98, 0.12], [114, 0.5], [122, 1], [127, 0], [256, 0]], top: 1 },
+};
 const surroundingsFor = {};
-export function surroundings({ gloss, bumpers }, light) {
-  const key = `${gloss} ${bumpers === 'rs4'} ${light}`, across = light === 'across';
+export function surroundings(opts, light) {
+  const { gloss, bumpers } = opts, deep = !!opts.paint && isDeep(opts);
+  // 'studio' on the small pictures is the plain studio with more light; the other styles are theirs too
+  const style = (deep || (opts.lit && opts.lightStyle !== 'studio')) && (LIGHT_STYLES[opts.lightStyle] || LIGHT_STYLES.studio);
+  const key = `${gloss} ${bumpers === 'rs4'} ${light} ${style && style.label}`, across = light === 'across';
   if (surroundingsFor[key]) return surroundingsFor[key];
   // the RS4's wide body is not as even as Audi's: a hard edge of light would show it
   const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(bumpers === 'rs4' ? (across ? 1 : 2) : 0, (0.75 - gloss) * 60);
   const soft = (row) => (blur ? gaussianBlur(Float32Array.from(row), N, 1, blur) : row), over = (f) => Array.from({ length: N }, (_, i) => f(i + 0.5));
-  const line = (across ? FADING : LINE).map(([y, v]) => [y === 99 ? 99 + 3 * hard : y === 128 ? 128 - 3 * hard : y === 136 ? 136 - 6 * hard : y, v]);
+  const line = style ? style.line : (across ? FADING : LINE).map(([y, v]) => [y === 99 ? 99 + 3 * hard : y === 128 ? 128 - 3 * hard : y === 136 ? 136 - 6 * hard : y, v]);
   const rows = soft(over((y) => { const k = Math.max(1, line.findIndex(([at]) => at >= y)), [a, p] = line[k - 1], [b, q] = line[k]; return p + ((q - p) * (y - a)) / (b - a); }));
   const edge = 5 - 3 * hard, panel = (from, to) => soft(over((x) => smooth(clamp01((x - from + edge) / (2 * edge))) * (1 - smooth(clamp01((x - to + edge) / (2 * edge))))));
   const lamps = [panel(64, 104), panel(152, 192)], wide = lamps[0].map((v, i) => Math.max(v, lamps[1][i])), long = panel(16 + 1.5 * blur, 240 - 1.5 * blur);             // when soft, it still ends before the side begins
@@ -262,7 +300,7 @@ export function surroundings({ gloss, bumpers }, light) {
   for (let i = 0; i < N * N; i++) {
     side[i] = Math.round(255 * rows[Math.floor(i / N)]);
     const y = Math.floor(i / N);                               // two lamps, brighter at one end: with one large one a bonnet seen from above is a pale patch
-    top[i] = Math.round(255 * Math.max(0.01, (1 - (0.25 * y) / N) * wide[i % N] * long[y]));
+    top[i] = Math.round(255 * (style ? style.top : 1) * Math.max(0.01, (1 - (0.25 * y) / N) * wide[i % N] * long[y]));
   }
   return (surroundingsFor[key] = { side, top });
 }
@@ -338,7 +376,9 @@ function reflectionImages(car, opts) {
   const { side, top } = surroundings(opts, car.model.light), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
   const tint = lightTint(opts), N = 256;
   const grey = (name, px) => { const { img } = car.image(name); if (tint) return [name, { width: N, height: N, channels: 3, data: inShine(px, tint) }]; return [name, { ...img, data: img.data.map((v, i) => (i % img.channels ? v : px[i / img.channels])) }]; };
-  return [grey(body[1], side), grey(body[2], top), ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
+  const style = isDeep(opts) && LIGHT_STYLES[opts.lightStyle];
+  const floor = style && style.floor && !tint ? [grey(body[0], new Uint8Array(N * N).fill(Math.round(255 * style.floor)))] : [];      // some styles: a light floor, mirrored low on the body
+  return [grey(body[1], side), grey(body[2], top), ...floor, ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
 }
 
 /** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
@@ -411,7 +451,7 @@ async function firstFit(steps, fine, make, header, length, once = false) {
   let filter;
   for (const quick of (NATIVE ? [true, false] : [false]).slice(0, once ? 1 : 2)) {
     for (const step of quick ? steps.slice(0, fine) : steps) {
-      const known = quick ? seen[step] = {} : seen[step] || { filter };
+      const known = quick ? seen[step] = {} : length <= 4096 ? {} : seen[step] || { filter };          // tiny ones: every filter, the packers differ
       if (known.size * SMALLER > length) continue;
       const png = await encodePngExact(make(step), header, length, quick, known);
       if (png) return { png, step };
@@ -495,14 +535,19 @@ export function baseCar(audis, model, opts, donor, own) {
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
   const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
-  const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
+  const glazed = (bytes) => (model.id === 'AU492' && opts.privacyGlass ? privacyGlass(bytes, model) : bytes);
+  const low = (bytes) => glazed(lean(bytes, model, opts, -lowerUnits(opts, model)));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };
-  if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') { const bytes = low(base.bytes); return { ...base, bytes, car: like(bytes) }; }
+  const other_ = BUMPERS[opts.bumpers] && opts.bumpers !== 'a4' && own[opts.bumpers]?.[model.id];
+  if (!other_ && !hasExtras(model, opts)) { const bytes = low(base.bytes); return { ...base, bytes, car: like(bytes) }; }
   const car = like(base.bytes);
-  const { bytes: with_, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
-  const bytes = low(with_), changed = new CarFile(bytes, model), regions = withBumpers.get(audis) || {};
+  let made_ = { bytes: base.bytes, atlas: base.atlas || car.image('ATLAS').img, region: atlasMasks(car) };
+  if (other_) made_ = otherBumpers(made_.bytes, model, made_.atlas, made_.region, own[opts.bumpers]);
+  if (hasExtras(model, opts)) made_ = addExtras(made_.bytes, model, made_.atlas, made_.region, opts);
+  const { atlas: px, region } = made_;
+  const bytes = low(made_.bytes), changed = new CarFile(bytes, model), regions = withBumpers.get(audis) || {};
   withBumpers.set(audis, regions);
-  masksCache.set(changed, regions[opts.bumpers] ||= region);                 // always the same one: clean.js keeps what it made of the body by it
+  masksCache.set(changed, regions[[opts.bumpers, ...Object.keys(EXTRAS).filter((k) => opts[k])].join()] ||= region);                 // always the same one: clean.js keeps what it made of the body by it
   return { bytes, atlas: px, car: changed };
 }
 const withBumpers = new WeakMap();              // Audi's file -> what the texels are with other bumpers
@@ -615,6 +660,14 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}) {
     out.set(empty, off);
     log(`${name}: empty`);
   }
+  if (darkPaint(opts)) for (const [name, , , kind] of driveModes(src).dynamic) {
+    if (kind !== 'top') continue;
+    const { img, png, off, length } = src.image(name);
+    const red = await encodePngExact(redOnly(img), png, length, true);
+    if (!red) throw new Error(name + ': does not fit');
+    out.set(red, off);
+    log(`${name}: without its grey`);
+  }
   if (out.length !== orig.length) throw new Error('size changed');
   return out;
 }
@@ -661,9 +714,19 @@ function pageCameras(car, model, opts) {
   return [...all.values()];
 }
 
-/** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
-export const pictureCamera = ({ car, atlas: px }, model, opts) => ({ ...cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
-  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024 });
+/** the look of the small pictures with deep black: more light than Deep black has */
+export const litLook = (opts) => ({ ...opts, deepBlack: false, shine: 1.3, lit: true });      // lit: the chosen light style stays
+
+/** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar.
+ *  With deep black the small pictures from above and behind (.lit) get more light instead: deep, they are lost on the MMI's dark screen */
+export function pictureCamera({ car, atlas: px }, model, opts) {
+  const pages = pageCameras(car, model, opts);
+  const make = (o) => ({ ...cpuCamera(car, viewsFor(model, o.bumpers), { paint: o.paint, materials: materials(car, o), atlasBW: atlas(car, px || car.image('ATLAS').img, o),
+    ...reflections(car, o), dy: -lowerUnits(o, model), guide: guideOf(model.id) }, o.blackOptic && !keepsChrome(model, o)), pages, wide: model.screen?.w || 1024 });
+  const camera = make(opts);
+  if (isDeep(opts)) camera.lit = make(litLook(opts));
+  return camera;
+}
 
 /**
  * The same for the own menus' free views, but on the graphics chip: 28 drawings in 7 seconds instead of 5 minutes on a phone in the car
@@ -710,7 +773,9 @@ export async function buildFile(originals, model, wheels, opts, file, log = () =
   opts = optionsFor(model, opts);
   const { base, camera } = prepare(originals, model, wheels, opts), name = model.fileOf[file];
   log(name);
-  return file === 'CARMENU' ? buildCarmenu(originals[name], model, opts, base, log) : buildPictures(originals[name], model, file, opts, camera, log);
+  const made = file === 'CARMENU' ? await buildCarmenu(originals[name], model, opts, base, log) : await buildPictures(originals[name], model, file, opts, camera, log);
+  if (file === 'OPS' && opts.bigTopView && model.id === 'AU492') bigTopView(made, new CarFile(made, model), 'liegend/ops_car_au492.png');
+  return made;
 }
 /** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
 export async function buildAll(originals, model, wheels, opts, log = () => {}) {

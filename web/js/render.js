@@ -126,8 +126,9 @@ in vec3 aPos; in vec3 aNrm; in vec2 aUv;
 uniform mat4 uModel, uViewProj; uniform mat3 uNrm;
 uniform vec3 uAmb, uDif, uSpec, uEye; uniform float uExp;
 uniform vec3 uLPos[2], uLCol[2]; uniform float uLAtt[2];
-out vec3 vPos; out vec3 vNrm; out vec2 vUv; out vec3 vAd; out vec3 vSp;
+out vec3 vPos; out vec3 vNrm; out vec2 vUv; out vec3 vAd; out vec3 vSp; out float vAlong;
 void main() {
+  vAlong = aPos.x;                  // of the car itself: front is x < 0
   vec4 p = uModel * vec4(aPos, 1.0);
   vec3 n = normalize(uNrm * aNrm), V = normalize(p.xyz - uEye);
   vAd = uAmb; vSp = vec3(0.0);
@@ -141,8 +142,8 @@ void main() {
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
-uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is, 6 the map of the indicators (guides.js)
+in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp; in float vAlong;
+uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is, 6 the map of the indicators (guides.js), 7 where the headlights are
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
@@ -150,6 +151,7 @@ uniform float uKnee;                // from this brightness on the paint gets br
 out vec4 o;
 void main() {
   if (uMode == 5) { o = vec4(1.0); return; }
+  if (uMode == 7) { if (vAlong > -2.2) discard; o = vec4(1.0); return; }      // not the front windows: privacy glass gives them that glass
   if (uMode == 6) { float g = floor(texture(uBW, vUv).r * 255.0 + 0.5); o = vec4(g == 1.0, g == 2.0, g == 3.0, 1.0); return; }
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
@@ -620,6 +622,56 @@ export class Preview {
     try { this.draw(); g.drawImage(this.canvas, x, y); } finally { this.size = null; this.draw(); }
   }
 
+  /** the free view's car and its shadow on nothing, cut to the car and `width` pixels wide: {data: RGBA, width, height} */
+  cutout(width) {
+    const gl = this.gl, cam = this.camera(), vp = mul4(cam.proj, view(cam.C, cam.eye)), most = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    const render = (w, h, m) => {
+      const target = (samples, depth) => {
+        const fb = gl.createFramebuffer(), made = [];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        for (const [f, at] of [[gl.RGBA8, gl.COLOR_ATTACHMENT0], ...(depth ? [[gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] : [])]) {
+          const rb = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, f, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, rb);
+          made.push(rb);
+        }
+        return { fb, drop() { gl.deleteFramebuffer(fb); made.forEach((rb) => gl.deleteRenderbuffer(rb)); } };
+      };
+      const many = target(4, true), one = target(0), px = new Uint8Array(4 * w * h);
+      try {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        this.drawShadow(cam, m);
+        gl.disable(gl.BLEND);
+        this.drawCar(cam, m, this.parts);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, many.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, one.fb);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, one.fb);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      } finally { many.drop(); one.drop(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+      return px;
+    };
+    // first small, to see where the car is; then only that part, large
+    const sw = 1200, sh = Math.round((sw * this.canvas.height) / this.canvas.width), seen = render(sw, sh, vp);
+    let x0 = sw, y0 = sh, x1 = 0, y1 = 0;
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (seen[4 * (y * sw + x) + 3] > 3) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+    if (x1 <= x0) { x0 = y0 = 0; x1 = sw; y1 = sh; }
+    const edge = 0.03 * (x1 - x0), box = [x0 - edge, y0 - edge, x1 + edge, y1 + edge];
+    const bw = box[2] - box[0], bh = box[3] - box[1], k = Math.min(width, most, (Math.min(width, most) * bw) / bh) / bw;
+    const w = Math.round(bw * k), h = Math.round(bh * k);
+    const [l, b, r, t] = [(2 * box[0]) / sw - 1, (2 * box[1]) / sh - 1, (2 * box[2]) / sw - 1, (2 * box[3]) / sh - 1];
+    const crop = [2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, 1, 0, -(r + l) / (r - l), -(t + b) / (t - b), 0, 1];
+    const px = render(w, h, mul4(crop, vp)), data = new Uint8ClampedArray(px.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {                 // the first row read is the lowest; colours without the alpha
+      const from = 4 * ((h - 1 - y) * w + x), to = 4 * (y * w + x), a = px[from + 3];
+      for (let q = 0; q < 3; q++) data[to + q] = a ? (px[from + q] * 255) / a : 0;
+      data[to + 3] = a;
+    }
+    this.draw();
+    return { data, width: w, height: h };
+  }
+
   /** plain background with the car's shadow */
   drawStudio(cam, vp) {
     const gl = this.gl;
@@ -630,10 +682,17 @@ export class Preview {
     let loc = gl.getAttribLocation(this.bg.p, 'aP');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawShadow(cam, vp);
+  }
 
+  /** the car's shadow on the ground; the caller says how it is blended */
+  drawShadow(cam, vp) {
+    const gl = this.gl;
+    let loc;
     const base = model(cam.R, cam.s, [0, 0, 0]);
     gl.useProgram(this.sh.p);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floor);
     loc = gl.getAttribLocation(this.sh.p, 'aP');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
@@ -731,7 +790,7 @@ export class Preview {
           if (map ? isGlass(s.mat) || (other(s.mat) && !(s.mat === MAT.REAR && L.guide.rear)) : only ? !only.includes(s.mat) : isGlass(s.mat) !== glass) continue;
           if (map) gl.bindTexture(gl.TEXTURE_2D, other(s.mat) ? this.tex.guideRear : this.tex.guide);
           const m = L.materials[s.mat];
-          const mode = map ? 6 : only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
+          const mode = map ? 6 : only ? (s.mat === MAT.HEADLIGHT_GLASS ? 7 : 5) : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
           gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : m?.at || [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {

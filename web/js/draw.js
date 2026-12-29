@@ -99,7 +99,8 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               if (z >= depth[o]) continue;
               a *= z; b *= z; c *= z;
               const mix = (arr, s, q) => a * arr[s * i + q] + b * arr[s * j + q] + c * arr[s * k + q];
-              if (marks.includes(mat)) lamp[o] = 1; else if (!glass) lamp[o] = 0;
+              if (marks.includes(mat) && !(mat === MAT.HEADLIGHT_GLASS && mesh.positions[3 * i] > -2.2)) lamp[o] = 1;      // privacy glass gives the front windows that glass
+              else if (!glass) lamp[o] = 0;
               if (!glass) {
                 if (guide) mark2[o] = tex === look.atlas ? texel(guide, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : guide.rear && mat === MAT.REAR ? texel(guide.rear, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : 0;
                 depth[o] = z; sample(tex, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1), t3); }

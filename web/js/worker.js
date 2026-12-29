@@ -12,7 +12,7 @@ let wheels, fixed;
 /** the meshes with the chosen wheels and bumpers, the body texture with them, and what its texels are */
 function prepare({ car, opts }) {
   const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, (id) => originals['CARMENU_' + id], wheels);
-  self.postMessage({ ready: car, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region: paintRegions(base.car) });
+  self.postMessage({ ready: car, tires: base.car.mesh('Tires'), glass: base.car.mesh('Glas'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region: paintRegions(base.car) });
 }
 
 /** one of buildParts: a file of the car, 'boot', 'background' (of Audi's menus) or a letter: one design of the own menus */

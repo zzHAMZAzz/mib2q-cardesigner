@@ -1,6 +1,6 @@
 // The other bumpers for the A4's 3D model, modelled here from outlines measured on photos: S line (web/data/sline.json)
 // and RS4 (web/data/rs4.json, with a wider body).
-//   node tools/make_bumpers.mjs files [sline | rs4]
+//   node tools/make_bumpers.mjs files [sline | sfront | rs4]
 // files: folder with CARMENU_AU492.orig.kzb and CARMENU_AU491.orig.kzb. A mesh's size in the file is fixed, so the new
 // parts take the place of the old bumpers' triangles and of ones that are saved where the body is nearly flat.
 // What is written has no Audi data in it: which triangles change, the new parts' own points, and for points on the old
@@ -29,6 +29,9 @@ const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a
 const KINDS = {
   sline: { lift: LIFT, even: true, make: (m, E, img, region, id) => grille(buildRear(build(m, img, region, id), E, id), E),
     pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture], [rs4.RAMP[id], rs4.ramp]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]) },
+  // the S line's front and grille alone: the rear stays Audi's (the Avant only)
+  sfront: { lift: LIFT, even: true, ids: ['AU492'], make: (m, E, img, region, id) => grille(build(m, img, region, id), E),
+    pics: (id) => [[SPOT[id], opening], [rs4.RAMP[id], rs4.ramp]], trims: (id) => px(SPOT[id], TRIMS), paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]) },
   rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id, tires) => rs4.build(E, img, region, id, tires),
     pics: (id) => [...['g', 't'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],
     trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]), titan: (id) => px(rs4.PLACE[id].t, [[5 / 8, 0, 6 / 8, 1]]) },
@@ -36,7 +39,7 @@ const KINDS = {
 for (const [kind, K] of Object.entries(KINDS)) {
 if (process.argv[3] && process.argv[3] !== kind) continue;            // only one of them
 const out = { lift: K.lift, ...(K.even ? { even: true } : {}), ...(K.track ? { track: K.track } : {}) };
-for (const id of ['AU492', 'AU491']) {
+for (const id of K.ids || ['AU492', 'AU491']) {
   const car = new CarFile(new Uint8Array(readFileSync(`${dir}/CARMENU_${id}.orig.kzb`)), MODELS[id]);
   const E = car.mesh('Exterior'), img = car.image('ATLAS').img, region = atlasMasks(car), room = sizes(E);
   const runs = K.even ? [] : shadow(E, img.data, region, K.lift), lit = K.even ? evened(E, img.data, region, K.lift) : Uint8Array.from(img.data);

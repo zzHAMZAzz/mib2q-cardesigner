@@ -7,7 +7,7 @@ import { CarFile, HALF, MAT } from './kzb.js';
 import { maxFilter, uvMask } from './raster.js';
 import { toHalf } from './wheels.js';
 
-export const BUMPERS = { a4: 'Standard', sline: 'S line', rs4: 'RS4' };
+export const BUMPERS = { a4: 'Standard', sline: 'S line', sfront: 'S line front', rs4: 'RS4' };
 const S = 2048;
 
 const bytes = (s) => unzlibSync(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
