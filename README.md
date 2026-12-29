@@ -1,5 +1,9 @@
 # MMI car customizer
 
+> **A fork with one more rim and some extras for the A4 Avant.** All the rest is the work of [wrngwrld](https://github.com/wrngwrld) and their
+> [mmi-car-customizer](https://github.com/wrngwrld/mmi-car-customizer). Thank you with all my heart for this wonderful project,
+> and for sharing it!
+
 **Your own car on the MMI screens of your Audi.** Audi shows everybody the same silver car. This gives it your paint, your
 rims, your ride height and your bumpers, on every MMI screen that shows the car. You design it on your phone, in the
 driver's seat.
@@ -12,7 +16,7 @@ driver's seat.
 
 ![Animation: Audi's silver A4 Avant turns into your car, step by step: paint, black optic, rims, lowered, RS4 and S line bumpers](docs/img/film.webp)
 
-**[Open the customizer](https://wrngwrld.github.io/mmi-car-customizer/)** ·
+**[Open the customizer](https://matze89x.github.io/mib2q-cardesigner/)** ·
 **[Download](https://github.com/wrngwrld/mmi-car-customizer/releases)** ·
 **[Install it](#the-easy-way-from-your-phone)** ·
 **[Which cars](#which-cars)** ·
